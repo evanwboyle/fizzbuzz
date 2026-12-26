@@ -293,3 +293,19 @@ Generated newsletters are self-contained HTML files with:
 | Pusher connection drops | The listener auto-reconnects. If persistent, check `PUSHER_APP_KEY` and network. |
 | Token refresh errors | Firebase tokens expire. Ensure `FIREBASE_API_KEY` and `REFRESH_TOKEN` are valid. |
 | Large crawl-results.json | Normal — full crawls can produce 30MB+ files. Use `--recent` for lighter runs. |
+
+
+## Automation (GitHub Actions)
+
+`./daily-email.sh --auto` runs the full pipeline unattended (scrape → sanitize → generate → assemble → send) with no prompts. Configuration comes from environment variables (or `.env` locally); it exits non-zero if anything fails. For local cron, add `--auto` to the cron line in "Schedule Daily Runs" above.
+
+`.github/workflows/daily-email.yml` runs it daily at 13:00 UTC (08:00 EST; cron is UTC-only, so during EDT it runs at 09:00 local — see the comment in the workflow) and can also be run manually from the **Actions** tab via **Run workflow** (`workflow_dispatch`). To enable it:
+
+1. Merge the workflow to `main` and make sure Actions are enabled for the repo (Settings → Actions → General).
+2. Add repository secrets (Settings → Secrets and variables → Actions):
+   - Required: `REFRESH_TOKEN`, `FIREBASE_API_KEY`, `ANTHROPIC_API_KEY`, `SMTP_PASSWORD`, and `SENDER_EMAIL` (required; `SMTP_USER` optional)
+   - Recipient (at least one): `FIZZ_RECIPIENT` (single address) or `FIZZ_MAILING_LIST` (one address per line)
+   - Optional: `FIZZ_API_BASE`, `COMMUNITY`, `ANTHROPIC_BASE_URL`, `SMTP_HOST`, `SMTP_PORT`, `SENDER_NAME`, `TEST_EMAIL_RECIPIENT`
+3. Test with a manual **Run workflow** before relying on the schedule.
+
+No secrets are stored in the repo — the workflow only references GitHub Secrets by name.

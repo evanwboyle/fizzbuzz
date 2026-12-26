@@ -37,23 +37,23 @@ SMTP_HOST         = os.getenv("SMTP_HOST", "smtp.gmail.com")
 SMTP_PORT         = int(os.getenv("SMTP_PORT", "587"))
 SMTP_USER         = os.getenv("SMTP_USER") or os.getenv("SENDER_EMAIL")
 SMTP_PASSWORD     = os.getenv("SMTP_PASSWORD")
-SENDER_EMAIL      = os.getenv("SENDER_EMAIL")
+SENDER_EMAIL      = os.getenv("SENDER_EMAIL") or os.getenv("SMTP_USER")
 SENDER_NAME       = os.getenv("SENDER_NAME", "FizzBuzz")
 EMAIL_SUBJECT     = os.getenv("EMAIL_SUBJECT", "📰 FizzBuzz — Yale's Daily Digest")
 MAILING_LIST_PATH = ROOT / ".mailing_list"
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
-def load_mailing_list() -> list[str]:
+def load_mailing_list(path=MAILING_LIST_PATH) -> list[str]:
     """Load recipients from .mailing_list in the fizzbuzz root (one email per line)."""
-    if not MAILING_LIST_PATH.exists():
+    if not path.exists():
         raise FileNotFoundError(
-            f".mailing_list not found at {MAILING_LIST_PATH}\n"
+            f".mailing_list not found at {path}\n"
             "Create it with one email address per line."
         )
     emails = [
         line.strip()
-        for line in MAILING_LIST_PATH.read_text(encoding="utf-8").splitlines()
+        for line in path.read_text(encoding="utf-8").splitlines()
         if line.strip() and not line.strip().startswith("#")
     ]
     if not emails:
@@ -272,7 +272,7 @@ def main():
     parser.add_argument(
         "--list", "-l",
         action="store_true",
-        help="Send to the full mailing list (required for bulk sends)"
+        help="Send to the full mailing list (required for bulk sends)"); parser.add_argument("--list-file", type=str, default=None, help="Mailing list file path"
     )
     parser.add_argument(
         "--sample", "-s",
@@ -303,13 +303,13 @@ def main():
         return
 
     # ── Normal send mode ────────────────────────────────────────────────
-    if not args.to and not args.list:
+    if not args.to and not args.list and not args.list_file:
         parser.error("specify --to <email> for a single send or --list for the full mailing list")
 
     if args.to:
         recipients = [args.to]
     else:
-        recipients = load_mailing_list()
+        recipients = load_mailing_list(Path(args.list_file) if args.list_file else MAILING_LIST_PATH)
 
     print(f"📄 Newsletter: {newsletter_path.name}")
     print(f"👥 Recipients: {len(recipients)}")

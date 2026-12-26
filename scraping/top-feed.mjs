@@ -246,8 +246,8 @@ async function main() {
       ),
     };
 
-    const outPath = path.resolve(__dirname, "../data/all-feeds.json");
-    fs.writeFileSync(outPath, JSON.stringify(output, null, 2));
+    if (allUnique.size === 0) throw new Error("Scrape returned 0 posts"); const outPath = path.resolve(__dirname, "../data/all-feeds.json");
+    fs.mkdirSync(path.dirname(outPath), { recursive: true }); fs.writeFileSync(outPath, JSON.stringify(output, null, 2));
 
     // Merge into shared posts DB
     mergeIntoDB(output.posts, "top-feed");
@@ -262,7 +262,7 @@ async function main() {
     console.log(`   Feed: ${opts.feedType}`);
     console.log(`   Max posts: ${opts.maxPosts}`);
 
-    const posts = await scrapeFeed(opts.feedType, opts.maxPosts);
+    const posts = await scrapeFeed(opts.feedType, opts.maxPosts); if (posts.length === 0) throw new Error("Scrape returned 0 posts");
 
     const output = {
       scrapedAt: new Date().toISOString(),
@@ -272,7 +272,7 @@ async function main() {
       posts,
     };
 
-    fs.writeFileSync(opts.output, JSON.stringify(output, null, 2));
+    fs.mkdirSync(path.dirname(path.resolve(opts.output)), { recursive: true }); fs.writeFileSync(opts.output, JSON.stringify(output, null, 2));
 
     // Merge into shared posts DB
     mergeIntoDB(posts, "top-feed");
@@ -292,4 +292,4 @@ async function main() {
   }
 }
 
-main().catch(console.error);
+main().catch((err) => { console.error(err); process.exit(1); });

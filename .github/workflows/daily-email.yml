@@ -1,0 +1,72 @@
+name: Daily FizzBuzz Email
+
+on:
+  schedule:
+    # 13:00 UTC = 08:00 EST. Note: GitHub cron is always UTC and does not
+    # follow daylight saving, so during EDT this runs at 09:00 local.
+    # Adjust to '0 12 * * *' in summer if 08:00 EDT is preferred.
+    - cron: '0 13 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-email
+  cancel-in-progress: false
+
+jobs:
+  send-daily-email:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Python dependencies
+        # No requirements.txt in the repo yet; these are the packages the
+        # email/ scripts import. If a requirements.txt is added, it is
+        # installed as well.
+        run: |
+          python -m pip install --upgrade pip
+          pip install requests python-dotenv flask pandas anthropic
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+
+      - name: Install Node dependencies
+        # No package.json in scraping/ yet; top-feed.mjs imports node-fetch.
+        working-directory: scraping
+        run: |
+          if [ -f package.json ]; then npm install; else npm install --no-save node-fetch@3; fi
+
+      - name: Run daily email (auto mode)
+        env:
+          REFRESH_TOKEN: ${{ secrets.REFRESH_TOKEN }}
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          FIZZ_API_BASE: ${{ secrets.FIZZ_API_BASE || 'https://api510.pineapple-connect.com' }}
+          COMMUNITY: ${{ secrets.COMMUNITY || 'Yale' }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_BASE_URL: ${{ secrets.ANTHROPIC_BASE_URL || 'https://api.minimax.io/anthropic' }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST || 'smtp.gmail.com' }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT || '587' }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          SENDER_EMAIL: ${{ secrets.SENDER_EMAIL }}
+          SENDER_NAME: ${{ secrets.SENDER_NAME || 'FizzBuzz' }}
+          # Recipient: set FIZZ_RECIPIENT for a single address, and/or
+          # FIZZ_MAILING_LIST (one address per line) for the full list.
+          FIZZ_RECIPIENT: ${{ secrets.FIZZ_RECIPIENT }}
+          FIZZ_MAILING_LIST: ${{ secrets.FIZZ_MAILING_LIST }}
+          TEST_EMAIL_RECIPIENT: ${{ secrets.TEST_EMAIL_RECIPIENT }}
+        run: |
+          chmod +x daily-email.sh
+          ./daily-email.sh --auto
